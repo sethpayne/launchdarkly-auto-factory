@@ -33154,6 +33154,17 @@ function required(name) {
     throw new Error(`Missing required env var: ${name}`);
   return v;
 }
+function sdkServiceEndpoints() {
+  loadDotEnv();
+  const base = (process.env.LD_BASE_URI || "").trim().replace(/\/+$/, "");
+  if (!base)
+    return {};
+  return {
+    baseUri: base,
+    streamUri: base.replace("sdk.", "stream."),
+    eventsUri: base.replace("sdk.", "events.")
+  };
+}
 function appConnection() {
   loadDotEnv();
   return {
@@ -35704,7 +35715,10 @@ async function getLdSdk() {
   if (!sdkKey) {
     throw new Error("LD_SDK_KEY not set \u2014 the server SDK key for flag evaluation and AI config/graph resolution");
   }
-  const ldClient = (0, import_node_server_sdk.init)(sdkKey, { plugins: await observabilityPlugins() });
+  const ldClient = (0, import_node_server_sdk.init)(sdkKey, {
+    ...sdkServiceEndpoints(),
+    plugins: await observabilityPlugins()
+  });
   await ldClient.waitForInitialization({ timeout: 15 });
   const aiClient = initAi(ldClient);
   cached = { ldClient, aiClient };

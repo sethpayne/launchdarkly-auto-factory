@@ -39,6 +39,37 @@ function required(name: string): string {
   return v;
 }
 
+/**
+ * Custom server-SDK service endpoints for a private / dedicated LaunchDarkly
+ * instance (e.g. a federal "catamorphic" instance). Without these, the SDK talks
+ * to the commercial endpoints and a non-commercial `sdk-` key can't connect — so
+ * flag eval and AI config/graph resolution silently fail (the run hangs on
+ * `waitForInitialization`).
+ *
+ * Driven by `LD_BASE_URI` — the SDK streaming/polling base, e.g.
+ * `https://sdk.ld.catamorphic.com`. The stream/events hosts are derived by the
+ * usual `sdk.`→`stream.`/`events.` substitution (matching LD's own SDK
+ * conventions). Returns the relevant `LDOptions` fields, or `{}` when `LD_BASE_URI`
+ * is unset (→ commercial LaunchDarkly defaults, unchanged behavior).
+ *
+ * Distinct from `LD_BASE_URL`, which targets the REST/management API (app host)
+ * used for flag creation; the SDK and REST hosts differ on a given instance.
+ */
+export function sdkServiceEndpoints(): {
+  baseUri?: string;
+  streamUri?: string;
+  eventsUri?: string;
+} {
+  loadDotEnv();
+  const base = (process.env.LD_BASE_URI || "").trim().replace(/\/+$/, "");
+  if (!base) return {};
+  return {
+    baseUri: base,
+    streamUri: base.replace("sdk.", "stream."),
+    eventsUri: base.replace("sdk.", "events."),
+  };
+}
+
 /** Connection details for a LaunchDarkly instance/project. */
 export interface LdConnection {
   apiKey: string;
