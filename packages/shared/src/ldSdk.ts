@@ -16,7 +16,7 @@
 import { randomUUID } from "node:crypto";
 import { type LDClient, type LDContext, type LDOptions, init } from "@launchdarkly/node-server-sdk";
 import { type LDAIClient, initAi } from "@launchdarkly/server-sdk-ai";
-import { loadDotEnv } from "./env.js";
+import { loadDotEnv, sdkServiceEndpoints } from "./env.js";
 
 /**
  * Build the LaunchDarkly LLM Observability plugin, if available. Lazy + defensive
@@ -63,7 +63,14 @@ export async function getLdSdk(): Promise<LdSdk> {
   if (!sdkKey) {
     throw new Error("LD_SDK_KEY not set — the server SDK key for flag evaluation and AI config/graph resolution");
   }
-  const ldClient = init(sdkKey, { plugins: await observabilityPlugins() });
+  // Point the SDK at a private/dedicated instance when LD_BASE_URI is set
+  // (e.g. catamorphic); otherwise these are absent and the SDK uses commercial
+  // defaults. Without this, a non-commercial sdk- key never connects and this
+  // call hangs at waitForInitialization.
+  const ldClient = init(sdkKey, {
+    ...sdkServiceEndpoints(),
+    plugins: await observabilityPlugins(),
+  });
   await ldClient.waitForInitialization({ timeout: 15 });
   const aiClient = initAi(ldClient);
   cached = { ldClient, aiClient };
